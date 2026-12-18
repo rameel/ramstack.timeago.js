@@ -68,38 +68,28 @@ export function timeago(selector: string, options?: TimeagoOptions): () => void 
     const cache = new Map<HTMLElement, TimeagoMetadata>();
     const formatter = new Intl.RelativeTimeFormat(options?.locale || undefined, { numeric: "auto" });
 
-    const query_all = (el: HTMLElement) => el.querySelectorAll(selector);
-    const is_html_element = (el: Node): el is HTMLElement => el instanceof HTMLElement;
+    // Matches the tracked elements with the selector and returns true if there are new ones.
+    // The whole document is searched, because a change of one element can affect others:
+    // with ".list time", a class of the list decides whether the elements inside it match.
+    const sync = (): boolean => {
+        const found = new Set<Element>(document.querySelectorAll(selector));
+        let added = false;
 
-    const try_track = (el: HTMLElement): boolean => {
-        if (el.matches(selector) && !cache.has(el)) {
-            let date = extract_date_value(el);
-            if (date) {
-                cache.set(el, { date, next: 0, unit: "second" });
-                return true;
+        for (let el of cache.keys()) {
+            found.has(el) || cache.delete(el);
+        }
+
+        for (let el of found) {
+            if (el instanceof HTMLElement && !cache.has(el)) {
+                const date = extract_date_value(el);
+                if (date) {
+                    cache.set(el, { date, next: 0, unit: "second" });
+                    added = true;
+                }
             }
         }
 
-        return false;
-    }
-
-    const untrack = (el: HTMLElement): boolean => {
-        let handled = cache.delete(el);
-
-        for (let c of query_all(el)) {
-            handled = cache.delete(c as HTMLElement) || handled;
-        }
-
-        return handled;
-    }
-
-    const process_tree = (el: HTMLElement): boolean => {
-        let handled = try_track(el);
-        for (let c of query_all(el)) {
-            is_html_element(c) && (handled = try_track(c) || handled);
-        }
-
-        return handled;
+        return added;
     }
 
     let task_id: number | undefined;
@@ -131,43 +121,23 @@ export function timeago(selector: string, options?: TimeagoOptions): () => void 
     }
 
     const observer = new MutationObserver(records => {
-        let handled = false;
-
         for (let r of records) {
-            for (let n of r.addedNodes) {
-                is_html_element(n) && (handled = process_tree(n) || handled);
-            }
-
-            for (let n of r.removedNodes) {
-                if (is_html_element(n)) {
-                    for (let e of query_all(n)) {
-                        handled = untrack(e as HTMLElement) || handled;
-                    }
-                }
-            }
-
-            if (r.type === "attributes") {
-                if (is_html_element(r.target)) {
-                    handled = cache.delete(r.target) || handled;
-                    handled = try_track(r.target) || handled;
-                }
+            if (r.attributeName === "datetime" || r.attributeName === "data-datetime") {
+                // The date is read again when the element is added back.
+                cache.delete(r.target as HTMLElement);
             }
         }
 
-        handled && execute_task();
+        sync() && execute_task();
     });
 
-    process_tree(document.body);
-    execute_task();
+    sync() && execute_task();
 
-    observer.observe(document.body, {
+    // Any attribute can be a part of the selector, so they aren't filtered.
+    observer.observe(document, {
         childList: true,
         subtree: true,
-        attributes: true,
-        attributeFilter: [
-            "datetime",
-            "data-datetime"
-        ]
+        attributes: true
     });
 
     return () => {
