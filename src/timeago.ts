@@ -100,7 +100,10 @@ export function timeago(selector: string, options?: TimeagoOptions): () => void 
         task_id = setTimeout(() => {
             const time = Date.now();
             const now = Math.floor(time / 1000);
-            let min = Number.MAX_SAFE_INTEGER;
+
+            // The time when the computer sleeps may not count toward the timeout, so a long one would fire late.
+            // Waking up at least once a minute corrects the text soon after the sleep.
+            let min = 60;
 
             for (let [el, meta] of cache) {
                 const seconds = Math.ceil((meta.date.getTime() - time) / 1000);

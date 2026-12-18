@@ -68,6 +68,18 @@ for (const [name, offset, steps] of [
     });
 }
 
+test("should correct the text within a minute after the computer sleeps", async ({ page }) => {
+    await start(page, `<time datetime="${date(DAY + 5 * HOUR)}"></time>`);
+    await expect(page.locator("time")).toHaveText("in 2 days");
+
+    // During the sleep, the time passes, but the timers don't run.
+    await page.clock.setSystemTime(date(6 * HOUR));
+    await expect(page.locator("time")).toHaveText("in 2 days");
+
+    await page.clock.runFor(MINUTE);
+    await expect(page.locator("time")).toHaveText("in 23 hours");
+});
+
 test("should stop the updates after the cleanup", async ({ page }) => {
     await start(page, `<time datetime="${date(-5 * SECOND)}"></time>`);
 
