@@ -1,8 +1,9 @@
 import path from "node:path";
+import process from "node:process";
 import { execSync as exec } from "node:child_process";
-import { globSync as glob } from "glob";
 import {
     existsSync as exists,
+    globSync as glob,
     readFileSync as read_file,
     statSync as stat,
     writeFileSync as write_file
@@ -146,7 +147,7 @@ try {
     //
     // PR build
     //
-    exec("pnpm run build", { stdio: "inherit" });
+    exec("pnpm build", { stdio: "inherit" });
 
     const pr_files = glob("dist/**/*.min.js");
     const pr_sizes = Object.fromEntries(pr_files.map(f => [f, gather_file_sizes(f)]));
@@ -157,7 +158,7 @@ try {
     has_local_origin_main() || exec("git fetch origin main", { stdio: "inherit" });
     exec(`git worktree add ${MAIN_WORKTREE} origin/main`, { stdio: "ignore" });
     exec("pnpm i", { cwd: MAIN_WORKTREE, stdio: "inherit" });
-    exec("pnpm run build", { cwd: MAIN_WORKTREE, stdio: "inherit" });
+    exec("pnpm build", { cwd: MAIN_WORKTREE, stdio: "inherit" });
 
     const release_sizes = Object.fromEntries(
         pr_files.map(f => [f, gather_file_sizes(path.join(MAIN_WORKTREE, f))]));
