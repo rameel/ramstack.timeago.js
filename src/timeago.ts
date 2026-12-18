@@ -66,7 +66,7 @@ interface TimeagoMetadata {
  */
 export function timeago(selector: string, options?: TimeagoOptions): () => void {
     const cache = new Map<HTMLElement, TimeagoMetadata>();
-    const formatter = new Intl.RelativeTimeFormat(options?.locale || "", { numeric: "auto" });
+    const formatter = new Intl.RelativeTimeFormat(options?.locale || undefined, { numeric: "auto" });
 
     const query_all = (el: HTMLElement) => el.querySelectorAll(selector);
     const is_html_element = (el: Node): el is HTMLElement => el instanceof HTMLElement;
