@@ -125,7 +125,8 @@ export function timeago(selector: string, options?: TimeagoOptions): () => void 
                 }
             }
 
-            execute_task(min);
+            // With nothing to update, the timer stops until the observer finds a new element.
+            cache.size && execute_task(min);
         }, timeout * 1000);
     }
 
