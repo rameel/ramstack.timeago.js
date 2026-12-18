@@ -14,7 +14,19 @@ for (const [offset, expected] of [
     [-800 * DAY, "2 years ago"],
     [30 * SECOND, "in 30 seconds"],
     [2 * HOUR, "in 2 hours"],
-    [3 * DAY, "in 3 days"]
+    [3 * DAY, "in 3 days"],
+    // Minutes, hours, and days are rounded up.
+    [90 * SECOND, "in 2 minutes"],
+    [59 * MINUTE + 30 * SECOND, "in 1 hour"],
+    [23 * HOUR + 30 * MINUTE, "tomorrow"],
+    [4 * DAY + HOUR, "in 5 days"],
+    // Weeks, months, and years are rounded to the nearest.
+    [8 * DAY, "next week"],
+    [11 * DAY, "in 2 weeks"],
+    [32 * DAY, "next month"],
+    [50 * DAY, "in 2 months"],
+    [370 * DAY, "next year"],
+    [600 * DAY, "in 2 years"]
 ]) {
     test(`should show "${expected}"`, async ({ page }) => {
         await start(page, `<time datetime="${date(offset)}"></time>`);
