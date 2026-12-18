@@ -98,15 +98,17 @@ export function timeago(selector: string, options?: TimeagoOptions): () => void 
         clearInterval(task_id);
 
         task_id = setTimeout(() => {
-            let now = Math.floor(Date.now() / 1000);
+            const time = Date.now();
+            const now = Math.floor(time / 1000);
             let min = Number.MAX_SAFE_INTEGER;
 
             for (let [el, meta] of cache) {
-                const next = calc_next_interval(now - (meta.date.getTime() / 1000));
+                const seconds = Math.ceil((meta.date.getTime() - time) / 1000);
+                const next = calc_next_interval(seconds);
                 min = Math.min(min, next);
 
                 if (now >= meta.next) {
-                    const [distance, unit] = calc_distance(meta.date);
+                    const [distance, unit] = calc_distance(seconds);
 
                     el.textContent = formatter.format(distance, unit);
 
@@ -158,46 +160,40 @@ function extract_date_value(el: HTMLElement): Date | null {
     return isNaN(date.getTime()) ? null : date;
 }
 
-function calc_next_interval(distance: number): number {
-    let interval = 1;
-    let remaining_seconds = (distance = Math.abs(distance));
+// Returns the number of seconds until the text changes. The argument is positive for a date in the future.
+function calc_next_interval(seconds: number): number {
+    // The unit of the next second decides: "in 1 minute" is followed by "in 59 seconds".
+    const next = Math.abs(seconds - 1);
+    const step = next < 60 ? 1 : next < 3600 ? 60 : next < 86400 ? 3600 : 86400;
 
-    for (let v of [60, 60, 24]) {
-        if (distance >= v) {
-            distance /= v;
-            interval *= v;
-        }
-        else {
-            break;
-        }
-    }
-
-    remaining_seconds = remaining_seconds % interval;
-    remaining_seconds = remaining_seconds ? interval - remaining_seconds : interval;
-    return Math.ceil(remaining_seconds);
+    // The argument only decreases, so the text changes at the nearest multiple of the step below it.
+    return (seconds % step + step) % step || step;
 }
 
-function calc_distance(date: Date): [distance: number, unit: Intl.RelativeTimeFormatUnit] {
+// The result must depend only on the number of whole units that calc_next_interval waits for,
+// so weeks, months, and years are calculated from days.
+function calc_distance(seconds: number): [distance: number, unit: Intl.RelativeTimeFormatUnit] {
     // Average days per year: 97 leap days in 400 year
     // (365 * 400 + 97) / 400 == 365.2425
     const DaysInYear = 365.2425;
-    const SecondsInMinute = 60;
-    const SecondsInHour = 60 * SecondsInMinute;
-    const SecondsInDay = 24 * SecondsInHour;
-    const SecondsInWeek = 7 * SecondsInDay;
-    const SecondsInYear = DaysInYear * SecondsInDay;
-    const SecondsInMonth = SecondsInYear / 12;
+    const DaysInMonth = DaysInYear / 12;
+    const DaysInWeek = 7;
 
-    const ceil = Math.ceil;
-    const seconds = ceil((date.getTime() - Date.now()) / 1000);
-    const seconds_abs = Math.abs(seconds);
+    const { abs, ceil } = Math;
+    const minutes = ceil(seconds / 60);
+    const hours = ceil(seconds / 3600);
+    const days = ceil(seconds / 86400);
 
-    if (seconds_abs < SecondsInMinute) return [seconds, "second"];
-    if (seconds_abs < SecondsInHour) return [ceil(seconds / SecondsInMinute), "minute"];
-    if (seconds_abs < SecondsInDay) return [ceil(seconds / SecondsInHour), "hour"];
-    if (seconds_abs < SecondsInWeek) return [ceil(seconds / SecondsInDay), "day"];
-    if (seconds_abs < SecondsInMonth) return [ceil(seconds / SecondsInWeek), "week"];
-    if (seconds_abs < SecondsInYear) return [ceil(seconds / SecondsInMonth), "month"];
+    // Rounding up makes a date in 8 days "in 2 weeks", so large units are rounded to the nearest.
+    const round = seconds > 0 ? Math.round : ceil;
 
-    return [ceil(seconds / SecondsInYear), "year"];
+    // The rounded value is compared, so it is "in 1 hour" rather than "in 60 minutes".
+    if (abs(seconds) < 60) return [seconds, "second"];
+    if (abs(minutes) < 60) return [minutes, "minute"];
+    if (abs(hours) < 24) return [hours, "hour"];
+    if (abs(days) < DaysInWeek) return [days, "day"];
+    if (abs(days) < DaysInMonth) return [round(days / DaysInWeek), "week"];
+    if (abs(days) < DaysInYear) return [round(days / DaysInMonth), "month"];
+
+    return [round(days / DaysInYear), "year"];
 }
