@@ -2,24 +2,22 @@
 [![NPM](https://img.shields.io/npm/v/@ramstack/timeago)](https://www.npmjs.com/package/@ramstack/timeago)
 [![MIT](https://img.shields.io/github/license/rameel/ramstack.timeago.js)](https://github.com/rameel/ramstack.timeago.js/blob/main/LICENSE)
 
-`@ramstack/timeago` is a tiny utility that turns dates into live-updating relative time text like
-**"3 minutes ago"** or **"in 2 hours"**.
+`@ramstack/timeago` is a small library that shows dates as relative time, such as "3 minutes ago" or "in 2 hours",
+and keeps the text up to date. It has no dependencies and is about 1 KB minified and gzipped.
 
-It automatically tracks elements with `datetime` or `data-datetime`, updates text **only when needed**
-(using smart intervals), reacts to DOM changes, and cleans up after itself.
-
-No polling every second. No manual updates.
-
-The library is small enough - around **1.7 KB**, or about **900 bytes gzipped**.
-
-Formatting is handled by the browser using [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/RelativeTimeFormat), so the output follows
-the browser's locale rules and language data.
+The text is formatted by the browser with
+[Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/RelativeTimeFormat),
+so the library contains no language data of its own.
 
 ## Installation
 
 ### Using NPM
-```bash
+```sh
 npm install @ramstack/timeago
+```
+
+```js
+import { timeago } from "@ramstack/timeago";
 ```
 
 ### Using CDN
@@ -27,109 +25,90 @@ npm install @ramstack/timeago
 <script src="https://cdn.jsdelivr.net/npm/@ramstack/timeago@1/dist/timeago.min.js"></script>
 ```
 
+The script defines the global function `timeago`. The ES module build is also available:
+
+```html
+<script type="module">
+  import { timeago } from "https://cdn.jsdelivr.net/npm/@ramstack/timeago@1/dist/timeago.esm.min.js";
+</script>
+```
+
 ## Quick start
 
-Just call `timeago()` and pass a selector.
-It will find matching elements and start updating them.
+Put the date in the `datetime` attribute:
 
 ```html
 <time datetime="2026-01-13T10:00:00Z"></time>
 ```
 
-```js
-import { timeago } from "@ramstack/timeago";
+Then call `timeago` with a selector for the elements:
 
+```js
 const cleanup = timeago("time");
 ```
 
-That's it. The text content will update automatically as time passes.
+`timeago` replaces the text of each matching element and updates it as time passes. It follows the changes of the page:
+an element is updated while it is on the page, matches the selector, and has a valid date. So elements can be added,
+moved, or get another date or class later. An element that no longer matches keeps its last text.
 
-When you no longer need it:
+A state that changes without a change of the page content or attributes, such as `:hover` or `:checked` in the selector,
+isn't tracked.
+
+To stop the updates, call the returned function:
 
 ```js
 cleanup();
 ```
 
-## Using a custom locale
+`timeago` needs a document, so call it in the browser. The module itself can be imported during server-side rendering.
 
-By default, the browser's locale is used. You can override it if needed:
-```js
-timeago(".timeago", { locale: "es" });
-```
+## Dates
 
-## How it works (short version)
+The date is read from the `datetime` attribute or, if there is none, from `data-datetime`. It can be:
 
-* Looks for elements matching your selector
-* Reads date from `datetime` or `data-datetime`
-* Updates text only when needed (smart intervals)
-* Watches DOM changes using `MutationObserver`
-* Cleans everything up when you call the returned function
-
-No polling every second. No manual updates.
-
-## API
-
-### `timeago(selector, options?)`
-
-Starts tracking elements and returns a cleanup function.
-
-#### Parameters
-
-**`selector` (required)**
-A CSS selector for elements that should display relative time.
-
-```js
-timeago("[datetime]");
-```
-
-**`options` (optional)**
-
-```ts
-{
-  locale?: string;
-}
-```
-
-* `locale` — locale code for formatting (`"en"`, `"fr"`, `"ru"`, etc.)
-* Defaults to the browser's locale
-
-#### Returns
-
-A function that stops all updates and disconnects the observer.
-
-```js
-const cleanup = timeago(".timeago");
-
-// later
-cleanup();
-```
-
-## Supported date formats
-
-The date value can be:
-
-* An ISO date string
+- a date string that the [Date](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date/Date#datestring)
+  constructor accepts, such as an ISO 8601 date:
 
   ```html
   <time datetime="2026-01-13T10:00:00Z"></time>
   ```
-* A unix timestamp in milliseconds
+- a Unix timestamp in milliseconds. A value that consists only of digits is always read as a timestamp:
 
   ```html
-  <span data-datetime="1705140000"></span>
+  <span data-datetime="1705140000000"></span>
   ```
 
-If the date is invalid, the element is ignored.
+An element with a missing or invalid date keeps its text.
 
+## Updates
 
-## Source Code
-You can find the source code for this plugin:
+How often the text is updated depends on how far the date is from now:
 
-https://github.com/rameel/ramstack.timeago.js/blob/main/src/timeago.ts
+| Distance           | Updated      |
+|--------------------|--------------|
+| Less than a minute | Every second |
+| Less than an hour  | Every minute |
+| Less than a day    | Every hour   |
+| A day or more      | Every day    |
 
-## Contributions
-Bug reports and contributions are welcome.
+## API
+
+```ts
+function timeago(selector: string, options?: TimeagoOptions): () => void;
+```
+
+### selector
+A CSS selector for the elements that show relative time.
+
+### options
+- `locale`: the language of the text, such as `"en"` or `"fr"`. By default, the browser's locale is used.
+
+```js
+timeago(".timeago", { locale: "es" });
+```
+
+### Returns
+A function that stops the updates and the tracking of changes on the page. The elements keep their last text.
 
 ## License
-This package is released as open source under the **MIT License**.
-See the [LICENSE](https://github.com/rameel/ramstack.timeago.js/blob/main/LICENSE) file for more details.
+This package is released under the **MIT License**.

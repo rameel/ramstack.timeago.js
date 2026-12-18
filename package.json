@@ -27,6 +27,7 @@
     "prebuild": "pnpm clean",
     "clean": "rimraf dist",
     "typecheck": "tsc --noEmit",
+    "test": "playwright test",
     "size-report": "node scripts/compare-package-sizes.js"
   },
   "keywords": [
@@ -34,6 +35,7 @@
     "relative-time"
   ],
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "rimraf": "^6.1.5",
     "rolldown": "^1.5.1",
     "rolldown-plugin-dts": "^0.31.2",
